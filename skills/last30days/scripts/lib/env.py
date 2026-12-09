@@ -870,6 +870,10 @@ def get_config(policy: ConfigLoadPolicy | None = None) -> dict[str, Any]:
         # TikTok top comments from TikTok's public web endpoint (free, no key):
         # on (default) or off. Off puts comment calls back on ScrapeCreators.
         ('LAST30DAYS_TIKTOK_PUBLIC_COMMENTS', None),
+        # Optional overrides for news-rss-pp-cli (default: google,bing,local and
+        # the CLI's standard store path).
+        ('LAST30DAYS_NEWS_RSS_SOURCES', None),
+        ('LAST30DAYS_NEWS_RSS_DB', None),
         # Truthy -> disable Trustpilot's headless-Chrome WAF-cookie harvest in
         # automated contexts (cron/CI/eval). Read by trustpilot._harvest_allowed.
         ('LAST30DAYS_TRUSTPILOT_NO_BROWSER', None),
@@ -2485,6 +2489,8 @@ def _parse_include_sources(config: dict[str, Any]) -> set[str]:
 _EXCLUDE_SOURCE_ALIASES: dict[str, tuple[str, ...]] = {
     'web': ('grounding',),
     'grounding': ('web',),
+    'podcast': ('podcasts',),
+    'podcasts': ('podcast',),
 }
 
 
