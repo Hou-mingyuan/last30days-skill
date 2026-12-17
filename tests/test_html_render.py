@@ -146,6 +146,30 @@ class HtmlRenderSnapshotTests(unittest.TestCase):
 
 
 class HtmlRenderBehaviorTests(unittest.TestCase):
+    def test_html_keeps_inner_fences_and_comments_inside_longer_code_blocks(self):
+        report = _report("fenced examples", ["Example"])
+        for fence in ("````", "~~~"):
+            with self.subTest(fence=fence):
+                synthesis = (
+                    f"{fence}markdown\n"
+                    "```python\n# Example\n<!-- This line is part of the example. -->\n"
+                    f"```\n{fence}\n\n## After the example"
+                )
+                rendered = html_render.render_html(report, synthesis_md=synthesis)
+                self.assertIn(
+                    "<pre><code>```python\n# Example\n"
+                    "&lt;!-- This line is part of the example. --&gt;\n```</code></pre>",
+                    rendered,
+                )
+                self.assertIn("<h2>After the example</h2>", rendered)
+                self.assertIn('<div class="engine-footer">', rendered)
+
+    def test_html_closes_an_unfinished_long_fence_before_the_engine_footer(self):
+        report = _report("fenced examples", ["Example"])
+        rendered = html_render.render_html(report, synthesis_md="````text\n```\nExample")
+        self.assertIn("<pre><code>```\nExample</code></pre>", rendered)
+        self.assertIn('<div class="engine-footer">', rendered)
+
     def test_prose_label_promotion(self):
         md = html_render._promote_prose_labels("What I learned:")
         rendered = html_render._markdown_to_html(md)
@@ -238,6 +262,31 @@ class HtmlRenderBehaviorTests(unittest.TestCase):
         )
         for tag in ("<a ", "<em>", "<table", "<script>"):
             self.assertNotIn(tag, rendered)
+
+    def test_reopened_ordered_lists_keep_numbering(self):
+        for separator in ("\n\n", "\n   - detail\n"):
+            with self.subTest(separator=separator):
+                md = separator.join(("1. First", "2. Second", "3. Third"))
+                rendered = html_render._markdown_to_html(md)
+                self.assertIn("<ol>\n<li>First</li>", rendered)
+                self.assertIn('<ol start="2">\n<li>Second</li>', rendered)
+                self.assertIn('<ol start="3">\n<li>Third</li>', rendered)
+
+    def test_escaped_ordered_marker_keeps_numbering(self):
+        rendered = html_render._markdown_to_html("1\\. First\n\n2\\. Second")
+        self.assertIn('<ol start="2">\n<li>Second</li>', rendered)
+
+    def test_ordered_list_start_normalization_and_length_limit(self):
+        for digits, tag in (
+            ("0", '<ol start="0">'),
+            ("٠٠٧", '<ol start="7">'),
+            ("9" * 9, '<ol start="999999999">'),
+            ("9" * 10, "<ol>"),
+            ("9" * 5000, "<ol>"),
+        ):
+            with self.subTest(length=len(digits)):
+                rendered = html_render._markdown_to_html(f"{digits}. item")
+                self.assertEqual(rendered, f"{tag}\n<li>item</li>\n</ol>")
 
     def test_list_free_markers_inside_code_are_left_alone(self):
         rendered = html_render._markdown_to_html("```\n• keep\n1\\. keep\n```")
